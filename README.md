@@ -32,8 +32,8 @@ estadísticos. Puede:
 - Proponer números por frecuencia o mediante selección ponderada por el historial.
 - Ingresar, importar y exportar sorteos en TXT.
 - Consultar el historial y analizar frecuencias por posición, mes y año.
-- Consultar los aciertos y la categoría de premio de un tiquete según la fecha y
-  el resultado guardado.
+- Consultar los aciertos y saber si corresponde un premio mayor, un premio por
+  aciertos o el reembolso de la apuesta según la fecha y el resultado guardado.
 - Actualizar resultados desde la web oficial de Baloto.
 - Consultar la primera página y avanzar hasta encontrar resultados conocidos,
   conservando el progreso si una primera descarga se interrumpe.
@@ -49,7 +49,9 @@ sorteo es aleatorio.
 4. Usa uno de los generadores para obtener una combinación de referencia.
 5. En `Verificador de tiquetes`, ingresa los números en cualquier orden y la
    Súper Balota aparte. Escoge la fecha del sorteo de tu tiquete para ver los
-   aciertos y la categoría. Sin fecha, busca coincidencias completas en el historial.
+   aciertos y qué premio corresponde. Usa **Ver pago y resultado oficial** para
+   consultar el valor publicado por el operador. Sin fecha, busca coincidencias
+   completas en el historial.
 
 El historial se guarda en el almacenamiento privado de la aplicación. Al
 desinstalarla, Android elimina esos datos; exporta el historial a TXT para

@@ -224,42 +224,58 @@ public partial class MainActivity : Activity
             DateTime? fechaTiquete = null;
             var result = Label("");
             result.SetTextIsSelectable(true);
-            content.AddView(Label("Selecciona la fecha para consultar la categoría de premio. Sin fecha se buscan coincidencias en el historial."), Full());
+            content.AddView(Label("Selecciona la fecha del sorteo impresa en tu tiquete para ver qué premio corresponde. Sin fecha se buscan coincidencias en el historial."), Full());
             Button fecha = null;
-            fecha = AddButton("Seleccionar fecha del tiquete (opcional)", () =>
+            Button resultadosOficiales = null;
+            void LimpiarResultado()
+            {
+                result.Text = "";
+                resultadosOficiales.Visibility = ViewStates.Gone;
+            }
+            fecha = AddButton("Seleccionar fecha del sorteo (opcional)", () =>
             {
                 HideKeyboard();
                 var seleccion = fechaTiquete ?? DateTime.Today;
                 new DatePickerDialog(this, (_, e) =>
                 {
                     fechaTiquete = e.Date.Date;
-                    fecha.Text = $"Fecha del tiquete: {e.Date:dd/MM/yyyy}";
-                    result.Text = "";
+                    fecha.Text = $"Fecha del sorteo: {e.Date:dd/MM/yyyy}";
+                    LimpiarResultado();
                 }, seleccion.Year, seleccion.Month - 1, seleccion.Day).Show();
             });
             AddButton("Buscar en todo el historial", () =>
             {
                 fechaTiquete = null;
-                fecha.Text = "Seleccionar fecha del tiquete (opcional)";
-                VerificarTiquete(null, result);
+                fecha.Text = "Seleccionar fecha del sorteo (opcional)";
+                VerificarTiquete(null, result, resultadosOficiales);
             });
             AddButton("Verificar combinación", () =>
             {
-                VerificarTiquete(fechaTiquete, result);
+                VerificarTiquete(fechaTiquete, result, resultadosOficiales);
             });
             content.AddView(result, Full());
+            resultadosOficiales = AddButton("Ver pago y resultado oficial", () =>
+            {
+                if (fechaTiquete is DateTime seleccion)
+                    OpenUrl(FormattableString.Invariant($"https://www.baloto.com/resultados?date={seleccion:yyyy-MM-dd}"));
+            });
+            resultadosOficiales.Visibility = ViewStates.Gone;
+            foreach (var input in numberInputs)
+                input.TextChanged += (_, _) => LimpiarResultado();
         }
     }
 
-    void VerificarTiquete(DateTime? fecha, TextView resultado)
+    void VerificarTiquete(DateTime? fecha, TextView resultado, Button resultadosOficiales)
     {
         resultado.Text = "";
+        resultadosOficiales.Visibility = ViewStates.Gone;
         var numeros = ReadNumbers(true);
         if (numeros == null) return;
         HideKeyboard();
         resultado.SetTextColor(Ink);
         if (fecha.HasValue)
         {
+            resultadosOficiales.Visibility = ViewStates.Visible;
             var sorteos = DatosBaloto.Sorteos.Where(s => s.Fecha.Date == fecha.Value).ToList();
             if (sorteos.Count == 0)
             {
@@ -272,16 +288,28 @@ public partial class MainActivity : Activity
                 return;
             }
             var (balotas, superBalota, categoria) = sorteos[0].CompararTiquete(numeros);
-            var premio = categoria == 0 ? "Sin categoría de premio" : $"Categoría de premio {categoria} de Baloto";
+            var premio = categoria switch
+            {
+                1 => "Premio mayor de Baloto (categoría 1)",
+                >= 2 and <= 7 => $"Premio por aciertos de Baloto (categoría {categoria})",
+                8 => "Reembolso del valor de la apuesta de Baloto (categoría 8)",
+                _ => "Sin premio de Baloto para este sorteo"
+            };
+            string pago = categoria switch
+            {
+                >= 1 and <= 7 => "\n\nAbre el resultado oficial y toca «Ver detalle» para consultar el premio por ganador.",
+                8 => "\n\nCorresponde al valor pagado por esta apuesta de Baloto.",
+                _ => ""
+            };
             if (categoria > 0) resultado.SetTextColor(Green);
-            resultado.Text = $"{fecha:dd/MM/yyyy}\n{premio}\nBalotas acertadas: {balotas} de 5\nSúper Balota: {(superBalota ? "acertada" : "sin acierto")}\n\nConfirma el premio y la vigencia del tiquete con el operador oficial.";
+            resultado.Text = $"{fecha:dd/MM/yyyy} · Resultado según el historial\n{premio}\nBalotas acertadas: {balotas} de 5\nSúper Balota: {(superBalota ? "acertada" : "sin acierto")}{pago}";
             return;
         }
         var coincidencias = DatosBaloto.Sorteos.Where(s => s.CompararTiquete(numeros).Categoria == 1).OrderBy(s => s.Fecha).ToList();
         if (coincidencias.Count > 0) resultado.SetTextColor(Green);
         resultado.Text = coincidencias.Count == 0
             ? "La combinación completa no aparece en los sorteos guardados."
-            : $"Coincidencias completas: {coincidencias.Count}\n\n" +
+            : $"Coincidencias de premio mayor en el historial: {coincidencias.Count}\nSelecciona la fecha impresa en el tiquete para verificar tu sorteo.\n\n" +
                 string.Join("\n\n", coincidencias.Select(s => $"{s.Fecha:dddd, dd/MM/yyyy}\nNúmeros: {string.Join(" - ", s.Numeros.Select(n => n.ToString("00")))}"));
     }
 
