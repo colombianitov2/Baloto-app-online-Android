@@ -1,20 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $sourceRoot = Split-Path $PSScriptRoot -Parent
-$utf8 = [Text.UTF8Encoding]::new($false)
-# Android transport is maintained separately for incremental synchronization.
-# Preserve the original help and credits text, changing only platform-specific statements.
-$about = [IO.File]::ReadAllText((Join-Path $sourceRoot 'AcercaDeForm.cs'))
-$assets = Join-Path $PSScriptRoot 'Assets'
-[IO.Directory]::CreateDirectory($assets) | Out-Null
-foreach ($item in @(@{Name='description.txt'; Start='                Text = "Esta aplicación'; End='            };'}, @{Name='help.txt'; Start='"EXPLICACIÓN DE FUNCIONES'; End='            };'})) {
-    $start = $about.IndexOf($item.Start)
-    $end = $about.IndexOf($item.End, $start)
-    $part = $about.Substring($start, $end-$start)
-    $value = ([regex]::Matches($part, '"((?:\\.|[^"\\])*)"') | ForEach-Object { [regex]::Unescape($_.Groups[1].Value) }) -join ''
-    $value = $value.Replace('Desarrollada para Windows 10/11 32/64 bits · .NET Framework 4.7.2','Adaptada para Android · .NET para Android')
-    $value = $value.Replace('   - La primera vez descarga Chromium (unos 150 MB) – puede tardar.','   - Utiliza la conexión a Internet del celular.')
-    [IO.File]::WriteAllText((Join-Path $assets $item.Name), $value, $utf8)
-}
+# Android help and description are maintained in Assets.
 # Extract the existing PNG representation from the original ICO without redrawing it.
 $icon = [IO.File]::ReadAllBytes((Join-Path $sourceRoot 'BalotoApp.ico'))
 $entries = [BitConverter]::ToUInt16($icon,4)

@@ -10,38 +10,107 @@ namespace BalotoAppOnline
     {
         private static readonly string AppDataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BalotoAppOnline");
         private static readonly string HistorialFile = Path.Combine(AppDataPath, "historial.json");
+        private static readonly string RespaldoFile = HistorialFile + ".bak";
+        private static readonly string ExclusionesWebFile = Path.Combine(AppDataPath, "exclusiones-web.json");
         public static List<Sorteo> Sorteos { get; private set; } = new List<Sorteo>();
+        public static string AvisoRecuperacion { get; private set; }
 
         static DatosBaloto() { Cargar(); }
 
         public static void Cargar()
         {
-            if (File.Exists(HistorialFile))
+            var historial = LeerHistorial(HistorialFile);
+            AvisoRecuperacion = null;
+            if (historial == null)
             {
-                var json = File.ReadAllText(HistorialFile);
-                Sorteos = JsonConvert.DeserializeObject<List<Sorteo>>(json) ?? new List<Sorteo>();
+                var respaldo = LeerHistorial(RespaldoFile);
+                if (respaldo != null)
+                {
+                    historial = respaldo;
+                    AvisoRecuperacion = "Se recuperó la última copia disponible del historial. Puede faltar el cambio más reciente.";
+                }
+                else if (File.Exists(HistorialFile) || File.Exists(RespaldoFile))
+                {
+                    AvisoRecuperacion = "El historial está dañado y no hay una copia válida. El archivo dañado se conserva. Puedes importar un TXT o actualizar desde la web.";
+                }
             }
-            else Sorteos = new List<Sorteo>();
+            Sorteos = historial?.DistinctBy(s => s.ObtenerClave()).ToList() ?? new List<Sorteo>();
         }
 
-        public static void Guardar()
+        private static List<Sorteo> LeerHistorial(string ruta)
         {
-            if (!Directory.Exists(AppDataPath)) Directory.CreateDirectory(AppDataPath);
-            var json = JsonConvert.SerializeObject(Sorteos, Formatting.Indented);
-            File.WriteAllText(HistorialFile, json);
+            if (!File.Exists(ruta)) return null;
+            try
+            {
+                var registros = JsonConvert.DeserializeObject<List<Sorteo>>(File.ReadAllText(ruta));
+                return registros != null && registros.All(s => s != null && s.EsValido()) ? registros : null;
+            }
+            catch (JsonException) { return null; }
+        }
+
+        private static void EscribirAtomico(string ruta, string contenido)
+        {
+            Directory.CreateDirectory(AppDataPath);
+            var temporal = ruta + ".tmp";
+            File.WriteAllText(temporal, contenido);
+            File.Move(temporal, ruta, overwrite: true);
+        }
+
+        public static void Guardar() => GuardarHistorial(Sorteos);
+
+        private static void GuardarHistorial(List<Sorteo> registros)
+        {
+            if (File.Exists(HistorialFile))
+            {
+                if (LeerHistorial(HistorialFile) != null)
+                    EscribirAtomico(RespaldoFile, File.ReadAllText(HistorialFile));
+                else
+                    File.Copy(HistorialFile, HistorialFile + ".dañado-" + Guid.NewGuid().ToString("N"));
+            }
+            EscribirAtomico(HistorialFile, JsonConvert.SerializeObject(registros, Formatting.Indented));
+            Sorteos = registros;
+            AvisoRecuperacion = null;
+        }
+
+        private static HashSet<string> LeerExclusionesWeb()
+        {
+            if (!File.Exists(ExclusionesWebFile)) return new HashSet<string>();
+            return JsonConvert.DeserializeObject<HashSet<string>>(File.ReadAllText(ExclusionesWebFile))
+                ?? throw new IOException("No se pudieron leer los sorteos excluidos de la sincronización.");
+        }
+
+        public static List<Sorteo> FiltrarSorteosWeb(IEnumerable<Sorteo> resultados)
+        {
+            var excluidos = LeerExclusionesWeb();
+            excluidos.UnionWith(Sorteos.Select(s => s.ObtenerClave()));
+            return resultados.Where(s => excluidos.Add(s.ObtenerClave())).ToList();
+        }
+
+        public static void EliminarSorteo(Sorteo sorteo)
+        {
+            var clave = sorteo.ObtenerClave();
+            var registros = Sorteos.Where(s => s.ObtenerClave() != clave).ToList();
+            var excluidos = LeerExclusionesWeb();
+            excluidos.Add(clave);
+            EscribirAtomico(ExclusionesWebFile, JsonConvert.SerializeObject(excluidos));
+            GuardarHistorial(registros);
         }
 
         public static bool AgregarSorteo(Sorteo nuevo, out string mensajeError)
         {
-            var existente = Sorteos.FirstOrDefault(s => s.Fecha == nuevo.Fecha && s.Numeros.SequenceEqual(nuevo.Numeros));
-            if (existente != null)
+            if (nuevo == null || !nuevo.EsValido())
+            {
+                mensajeError = "El sorteo no tiene balotas válidas.";
+                return false;
+            }
+            var clave = nuevo.ObtenerClave();
+            if (Sorteos.Any(s => s.ObtenerClave() == clave))
             {
                 string numerosStr = string.Join(", ", nuevo.Numeros.Select(n => n.ToString("00")));
                 mensajeError = $"El número ({numerosStr}) de la fecha {nuevo.Fecha:dd/MM/yyyy} ya se encuentra en la base de datos.";
                 return false;
             }
-            Sorteos.Add(nuevo);
-            Guardar();
+            GuardarHistorial(Sorteos.Append(nuevo).ToList());
             mensajeError = null;
             return true;
         }
@@ -49,15 +118,19 @@ namespace BalotoAppOnline
         public static int AgregarSorteosMultiples(List<Sorteo> nuevosSorteos, out List<string> errores)
         {
             errores = new List<string>();
-            int agregados = 0;
+            var claves = Sorteos.Select(s => s.ObtenerClave()).ToHashSet();
+            var aceptados = new List<Sorteo>();
             foreach (var nuevo in nuevosSorteos.OrderBy(s => s.Fecha))
             {
-                if (AgregarSorteo(nuevo, out string error))
-                    agregados++;
+                if (!nuevo.EsValido())
+                    errores.Add($"Sorteo inválido del {nuevo.Fecha:dd/MM/yyyy}.");
+                else if (claves.Add(nuevo.ObtenerClave()))
+                    aceptados.Add(nuevo);
                 else
-                    errores.Add(error);
+                    errores.Add($"El sorteo del {nuevo.Fecha:dd/MM/yyyy} ya se encuentra en la base de datos.");
             }
-            return agregados;
+            if (aceptados.Count > 0) GuardarHistorial(Sorteos.Concat(aceptados).ToList());
+            return aceptados.Count;
         }
 
         public static void ExportarTxt(string rutaArchivo)
@@ -73,10 +146,11 @@ namespace BalotoAppOnline
             }
         }
 
-        public static void ImportarTxt(string rutaArchivo)
+        public static int ImportarTxt(string rutaArchivo)
         {
             var nuevos = new List<Sorteo>();
-            foreach (var linea in File.ReadAllLines(rutaArchivo))
+            var claves = Sorteos.Select(s => s.ObtenerClave()).ToHashSet();
+            foreach (var linea in File.ReadLines(rutaArchivo))
             {
                 if (string.IsNullOrWhiteSpace(linea)) continue;
                 var partes = linea.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
@@ -87,10 +161,10 @@ namespace BalotoAppOnline
                 for (int i = 0; i < 6; i++) if (!int.TryParse(partes[i + 1], out numeros[i])) { error = true; break; }
                 if (error) continue;
                 var sorteo = new Sorteo { Fecha = fecha, Numeros = numeros };
-                if (sorteo.EsValido() && !Sorteos.Contains(sorteo)) nuevos.Add(sorteo);
+                if (sorteo.EsValido() && claves.Add(sorteo.ObtenerClave())) nuevos.Add(sorteo);
             }
-            Sorteos.AddRange(nuevos);
-            Guardar();
+            if (nuevos.Count > 0) GuardarHistorial(Sorteos.Concat(nuevos).ToList());
+            return nuevos.Count;
         }
 
         public static Dictionary<int, Dictionary<int, int>> ObtenerFrecuenciasPorPosicion()

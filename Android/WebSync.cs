@@ -19,7 +19,7 @@ public sealed class WebSyncState
 public sealed class WebSync(string statePath)
 {
     public int RequestCount { get; private set; }
-    public static string Key(Sorteo draw) => draw.Fecha.ToString("yyyy-MM-dd") + ":" + string.Join(",", draw.Numeros);
+    public static string Key(Sorteo draw) => draw.ObtenerClave();
 
     public async Task<List<Sorteo>> RunAsync(Func<int, Task<WebPage>> fetch, Action<int, int> progress = null)
     {

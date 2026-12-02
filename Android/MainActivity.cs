@@ -43,6 +43,11 @@ public partial class MainActivity : Activity
         WebScraper.OnProgreso += WebProgress;
         WebScraper.OnPaginaProcesada += WebPage;
         Home();
+        try
+        {
+            if (DatosBaloto.AvisoRecuperacion is string aviso) Message("Historial", aviso);
+        }
+        catch (Exception ex) { Message("Error al abrir el historial", ex.GetBaseException().Message); }
         clockTick = () => { if (clock != null) clock.Text = DateTime.Now.ToString("dddd, dd/MM/yyyy HH:mm"); clockHandler.PostDelayed(clockTick, 60000); };
         clockTick();
     }
@@ -161,7 +166,7 @@ public partial class MainActivity : Activity
         content.AddView(progress, Full());
         AddButton("Automático", () => Suggest(0), Yellow);
         AddButton("Resultado por frecuencia", () => Suggest(1), Yellow);
-        AddButton("Sugerencia Gaussiana", () => Suggest(2), Yellow);
+        AddButton("Sugerencia ponderada", () => Suggest(2), Yellow);
         AddButton("Ingresar datos", () => Numbers(false));
         AddButton("Exportar datos (.txt)", ExportHistory);
         AddButton("Importar datos (.txt)", ImportHistory);
@@ -178,8 +183,8 @@ public partial class MainActivity : Activity
     {
         if (DatosBaloto.Sorteos.Count < 5) { Message("Datos insuficientes", "Mínimo 5 sorteos para generar sugerencia."); return; }
         var n = mode == 0 ? DatosBaloto.SugerenciaAutomatica(new Random()) : mode == 1 ? DatosBaloto.SugerenciaFrecuentista() : DatosBaloto.SugerenciaGaussiana(new Random());
-        Message(mode == 0 ? "Sugerencia Automática (Inteligente)" : mode == 1 ? "Resultado por frecuencia" : "Sugerencia Gaussiana",
-            $"Balotas: {n[0]:00} {n[1]:00} {n[2]:00} {n[3]:00} {n[4]:00}\nSúper Balota: {n[5]:00}");
+        Message(mode == 0 ? "Sugerencia automática" : mode == 1 ? "Resultado por frecuencia" : "Sugerencia ponderada",
+            $"Balotas: {n[0]:00} {n[1]:00} {n[2]:00} {n[3]:00} {n[4]:00}\nSúper Balota: {n[5]:00}\n\nEstas sugerencias no aumentan la probabilidad de ganar.");
     }
 
     void Numbers(bool verify)
@@ -216,22 +221,68 @@ public partial class MainActivity : Activity
         }
         else
         {
+            DateTime? fechaTiquete = null;
             var result = Label("");
             result.SetTextIsSelectable(true);
+            content.AddView(Label("Selecciona la fecha para consultar la categoría de premio. Sin fecha se buscan coincidencias en el historial."), Full());
+            Button fecha = null;
+            fecha = AddButton("Seleccionar fecha del tiquete (opcional)", () =>
+            {
+                HideKeyboard();
+                var seleccion = fechaTiquete ?? DateTime.Today;
+                new DatePickerDialog(this, (_, e) =>
+                {
+                    fechaTiquete = e.Date.Date;
+                    fecha.Text = $"Fecha del tiquete: {e.Date:dd/MM/yyyy}";
+                    result.Text = "";
+                }, seleccion.Year, seleccion.Month - 1, seleccion.Day).Show();
+            });
+            AddButton("Buscar en todo el historial", () =>
+            {
+                fechaTiquete = null;
+                fecha.Text = "Seleccionar fecha del tiquete (opcional)";
+                VerificarTiquete(null, result);
+            });
             AddButton("Verificar combinación", () =>
             {
-                result.Text = "";
-                var nums = ReadNumbers(true);
-                if (nums == null) return;
-                HideKeyboard();
-                var matches = DatosBaloto.Sorteos.Where(s => s.Numeros.SequenceEqual(nums)).OrderBy(s => s.Fecha).ToList();
-                result.SetTextColor(matches.Count == 0 ? Color.Rgb(190, 30, 30) : Green);
-                result.Text = matches.Count == 0
-                    ? $"❌ NO SE HA ENCONTRADO\nLa combinación {string.Join(", ", nums.Take(5))} - {nums[5]} no ha aparecido en ningún sorteo.\nSi acabas de agregar sorteos recientes, asegúrate de haber actualizado desde la web."
-                    : $"✅ ¡ENCONTRADO! La combinación ha aparecido {matches.Count} vez/veces.\n\n" + string.Join("\n\n", matches.Select(s => $"📅 {s.Fecha:dddd, dd/MM/yyyy}\nNúmeros: {string.Join(" - ", s.Numeros.Select(n => n.ToString("00")))}"));
+                VerificarTiquete(fechaTiquete, result);
             });
             content.AddView(result, Full());
         }
+    }
+
+    void VerificarTiquete(DateTime? fecha, TextView resultado)
+    {
+        resultado.Text = "";
+        var numeros = ReadNumbers(true);
+        if (numeros == null) return;
+        HideKeyboard();
+        resultado.SetTextColor(Ink);
+        if (fecha.HasValue)
+        {
+            var sorteos = DatosBaloto.Sorteos.Where(s => s.Fecha.Date == fecha.Value).ToList();
+            if (sorteos.Count == 0)
+            {
+                resultado.Text = $"No hay un sorteo guardado para el {fecha:dd/MM/yyyy}. Actualiza el historial o revisa la fecha.";
+                return;
+            }
+            if (sorteos.Count > 1)
+            {
+                resultado.Text = $"Hay resultados distintos guardados para el {fecha:dd/MM/yyyy}. Confirma el resultado oficial antes de verificar.";
+                return;
+            }
+            var (balotas, superBalota, categoria) = sorteos[0].CompararTiquete(numeros);
+            var premio = categoria == 0 ? "Sin categoría de premio" : $"Categoría de premio {categoria} de Baloto";
+            if (categoria > 0) resultado.SetTextColor(Green);
+            resultado.Text = $"{fecha:dd/MM/yyyy}\n{premio}\nBalotas acertadas: {balotas} de 5\nSúper Balota: {(superBalota ? "acertada" : "sin acierto")}\n\nConfirma el premio y la vigencia del tiquete con el operador oficial.";
+            return;
+        }
+        var coincidencias = DatosBaloto.Sorteos.Where(s => s.CompararTiquete(numeros).Categoria == 1).OrderBy(s => s.Fecha).ToList();
+        if (coincidencias.Count > 0) resultado.SetTextColor(Green);
+        resultado.Text = coincidencias.Count == 0
+            ? "La combinación completa no aparece en los sorteos guardados."
+            : $"Coincidencias completas: {coincidencias.Count}\n\n" +
+                string.Join("\n\n", coincidencias.Select(s => $"{s.Fecha:dddd, dd/MM/yyyy}\nNúmeros: {string.Join(" - ", s.Numeros.Select(n => n.ToString("00")))}"));
     }
 
     int[] ReadNumbers(bool verify)
@@ -262,7 +313,7 @@ public partial class MainActivity : Activity
             if (index < 0 || index >= draws.Count) { Message("Historial", "Seleccione un sorteo."); return; }
             var draw = draws[index];
             Confirm("Confirmar", $"¿Eliminar sorteo del {draw.Fecha:dd/MM/yyyy} con números {string.Join(",", draw.Numeros)}?", () =>
-            { DatosBaloto.Sorteos.Remove(draw); DatosBaloto.Guardar(); History(); Message("Historial", "Eliminado."); });
+            { DatosBaloto.EliminarSorteo(draw); History(); Message("Historial", "Eliminado."); });
         }, Color.Rgb(231, 76, 60));
     }
 
@@ -337,8 +388,8 @@ public partial class MainActivity : Activity
                 var path = System.IO.Path.Combine(CacheDir.AbsolutePath, "historial-import.txt");
                 using (var input = ContentResolver.OpenInputStream(data.Data))
                 using (var output = File.Create(path)) await input.CopyToAsync(output);
-                DatosBaloto.ImportarTxt(path);
-                Message("Éxito", $"Importación completada. Total sorteos: {DatosBaloto.Sorteos.Count}");
+                var agregados = DatosBaloto.ImportarTxt(path);
+                Message("Importación completada", $"Sorteos agregados: {agregados}\nTotal en el historial: {DatosBaloto.Sorteos.Count}");
             }
             if (requestCode == ExportRequest && pendingExport != null)
             {

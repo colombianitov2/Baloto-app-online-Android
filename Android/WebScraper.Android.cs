@@ -28,8 +28,7 @@ public static class WebScraper
                 return ParsePage(await client.GetStringAsync(url));
             }, (page, total) => OnPaginaProcesada?.Invoke(page, total));
             UltimasPaginasConsultadas = sync.RequestCount;
-            var existing = DatosBaloto.Sorteos.Select(WebSync.Key).ToHashSet();
-            return all.Where(d => !existing.Contains(WebSync.Key(d))).ToList();
+            return DatosBaloto.FiltrarSorteosWeb(all);
         }
         finally { Gate.Release(); }
     }

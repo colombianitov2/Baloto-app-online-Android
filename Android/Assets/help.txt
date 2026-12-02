@@ -1,20 +1,18 @@
 EXPLICACIÓN DE FUNCIONES
 ====================================
 
-1. AUTOMÁTICO (Inteligente)
-   - Combina varios algoritmos: frecuencias por posición, números calientes, combinaciones repetidas.
-   - Elige los números con mayor probabilidad estadística usando análisis avanzado.
-   - Ideal si quieres una apuesta con el máximo respaldo.
+1. AUTOMÁTICO
+   - Genera una combinación de referencia con frecuencias históricas y resultados recientes.
+   - Todas las combinaciones válidas tienen la misma probabilidad de ganar el premio mayor en un sorteo aleatorio.
 
 2. RESULTADO POR FRECUENCIA (Frecuentista)
    - Sugiere números basándose en la frecuencia histórica de cada posición.
    - Para cada posición (balota 1 a 5), elige el número más repetido.
    - La súper balota también se elige por la más frecuente.
 
-3. SUGERENCIA GAUSSIANA
-   - Similar a la frecuentista, pero añade aleatoriedad ponderada.
-   - Los números con mayor frecuencia tienen más probabilidad, pero no son fijos.
-   - Útil para evitar siempre los mismos números.
+3. SUGERENCIA PONDERADA
+   - El generador favorece los números más frecuentes del historial al proponer una combinación.
+   - Los pesos solo afectan las sugerencias de la aplicación.
 
 4. INGRESAR DATOS
    - Permite añadir manualmente un sorteo ganador.
@@ -28,11 +26,13 @@ EXPLICACIÓN DE FUNCIONES
 
 6. HISTORIAL
    - Muestra la lista completa de sorteos guardados.
-   - Permite eliminar un sorteo seleccionado.
+   - Puedes eliminar un sorteo para excluirlo de futuras sincronizaciones. Puedes volver a ingresarlo manualmente o importarlo desde un TXT.
 
 7. VERIFICADOR DE TIQUETES
    - Ingresa 5 balotas y 1 súper balota.
-   - Te indica si esa combinación exacta ha salido antes, y en qué fechas.
+   - El orden de las cinco primeras balotas es libre. La súper balota se compara por separado.
+   - Selecciona la fecha del tiquete para consultar los aciertos y la categoría de premio según el resultado guardado.
+   - Sin fecha, busca coincidencias completas en el historial.
 
 8. TABLA DE ANÁLISIS
    - Frecuencia por posición: cuántas veces ha salido cada número en cada columna.
@@ -41,9 +41,8 @@ EXPLICACIÓN DE FUNCIONES
    - Puedes exportar cualquier tabla a CSV (Excel).
 
 9. ACTUALIZAR DESDE WEB
-   - Conecta a la página oficial de Baloto y descarga automáticamente todos los sorteos históricos.
-   - Solo añade los que no existan en tu base de datos.
+   - Consulta la página oficial de Baloto. Tras la primera descarga, revisa la página más reciente y avanza hasta encontrar resultados conocidos.
+   - Solo añade sorteos nuevos que no hayas eliminado.
    - Utiliza la conexión a Internet del celular.
 
-CONSEJO: Cuantos más sorteos tengas en el historial, más precisas serán las sugerencias.
-Actualiza desde web periódicamente para mantener los datos al día.
+CONSEJO: Exporta el historial a TXT para guardar una copia que puedas importar después.

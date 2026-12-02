@@ -1,9 +1,9 @@
 # Baloto Online para Android
 
 Adaptación del commit `51a6a00` del repositorio `colombianitov2/Baloto-App-Online`.
-El proyecto Windows y sus archivos originales se conservan intactos. `Sorteo.cs` y
-`DatosBaloto.cs` se compilan directamente como archivos enlazados: no se duplican
-ni se cambian los algoritmos, validaciones del modelo o formato del historial.
+El proyecto Windows original está en su propio repositorio. La adaptación
+Android compila los archivos de dominio `Sorteo.cs` y `DatosBaloto.cs` de este
+repositorio. Conserva el formato del historial JSON y TXT.
 
 ## Compilar
 
@@ -51,12 +51,16 @@ conservar la misma clave. Una distribución pública requiere una clave de publi
 - Si la primera carga se interrumpe y la portada no cambió, se continúa desde el
   punto guardado. Si la web cambió durante una carga inicial incompleta, se vuelve
   a validar para no omitir sorteos. No se declara completo un resultado parcial.
-- La caché conserva el historial anterior para recuperar registros faltantes sin
-  descargar otra vez las páginas antiguas. Las correcciones remotas en páginas
-  históricas que no se consultan no pueden detectarse con la actualización rápida.
+- La caché permite recuperar registros sin consultar páginas antiguas. Las
+  eliminaciones explícitas de esta versión se guardan aparte para que la
+  sincronización no vuelva a añadirlas. Las correcciones remotas en páginas
+  históricas que no se consultan quedan fuera de la actualización rápida.
 - Se conserva el icono original y se extraen los textos de ayuda y descripción;
   únicamente se sustituyen las referencias exclusivas a Windows/Chromium.
-- El verificador conserva la comparación exacta y el orden de las balotas.
+- El verificador compara las cinco balotas sin importar su orden y la Súper
+  Balota por separado. Por fecha, clasifica los aciertos del sorteo guardado.
+- El historial se guarda mediante reemplazo atómico y conserva la versión
+  anterior como respaldo. Si se recupera un respaldo, la app informa al abrir.
 - El actualizador consulta el repositorio independiente
   `colombianitov2/Baloto-app-online-Android` y descarga APK.
 - La versión 1.0.2 desactiva `AndroidEnableMarshalMethods` para corregir
